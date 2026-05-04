@@ -1,0 +1,41 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build results
+Debug/
+Release/
+x64/
+x86/
+out/
+build/
+
+# Compiled files
+*.obj
+*.o
+*.lo
+*.pch
+*.pdb
+*.ilk
+*.idb
+*.exe
+*.dll
+*.lib
+
+# Logs
+*.log
+*.tlog
+
+# CMake (if you ever use it)
+CMakeFiles/
+CMakeCache.txt
+
+# Temp
+*.tmp
+*.temp
+
+# Windows
+Thumbs.db
