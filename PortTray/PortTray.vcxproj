@@ -133,7 +133,12 @@
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AboutBox.cpp" />
+    <ClCompile Include="DeviceEnum.cpp" />
+    <ClCompile Include="Helpers.cpp" />
+    <ClCompile Include="PortCommand.cpp" />
     <ClCompile Include="PortTray.cpp" />
+    <ClCompile Include="Settings.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="PortTray.rc" />
