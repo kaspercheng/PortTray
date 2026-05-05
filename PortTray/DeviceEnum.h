@@ -5,4 +5,4 @@
 #include <map>
 #include <string>
 
-std::map<std::wstring, DeviceGroup> BuildDeviceGroups(bool groupByParent);
+std::map<std::wstring, DeviceGroup> BuildDeviceGroups();

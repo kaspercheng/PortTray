@@ -14,7 +14,10 @@
 #include "Settings.h"
 
 #include <shellapi.h>
+#include <algorithm>
+#include <cstdlib>
 #include <map>
+#include <vector>
 
 #pragma comment(lib, "Shell32.lib")
 #pragma comment(lib, "User32.lib")
@@ -50,14 +53,36 @@ static void RemoveTrayIcon()
     Shell_NotifyIconW(NIM_DELETE, &g_nid);
 }
 
+static int GetComNumber(const std::wstring& portName)
+{
+    if (portName.size() > 3 && _wcsnicmp(portName.c_str(), L"COM", 3) == 0)
+        return _wtoi(portName.c_str() + 3);
+
+    return 999999;
+}
+
+static void AppendPortMenuItem(HMENU menu, UINT& id, const ChildDevice& child)
+{
+    UINT flags = child.portName.empty() ? (MF_STRING | MF_DISABLED) : MF_STRING;
+
+    AppendMenuW(menu, flags, id, child.name.c_str());
+
+    if (!child.portName.empty())
+        g_menuPortMap[id] = child.portName;
+
+    ++id;
+}
+
 static void ShowDynamicMenu(HWND hwnd)
 {
-    auto groups = BuildDeviceGroups(g_config.groupByParent);
+    // Always collect real parent names. The setting only controls whether the
+    // UI shows parent submenus or a flat top-level list sorted by parent.
+    auto groups = BuildDeviceGroups();
 
     HMENU menu = CreatePopupMenu();
     g_menuPortMap.clear();
 
-    AppendMenuW(menu, MF_STRING /* | MF_DISABLED*/, 0, L"List of COM ports");
+    AppendMenuW(menu, MF_STRING | MF_DISABLED, 0, L"List of com ports");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
 
     UINT id = ID_DEVICE_BASE;
@@ -67,60 +92,48 @@ static void ShowDynamicMenu(HWND hwnd)
             const DeviceGroup& group = pair.second;
             HMENU sub = CreatePopupMenu();
 
-            for (const auto& child : group.children) {
-                UINT flags = child.portName.empty()
-                    ? (MF_STRING | MF_DISABLED)
-                    : MF_STRING;
+            for (const auto& child : group.children)
+                AppendPortMenuItem(sub, id, child);
 
-                AppendMenuW(sub, flags, id, child.name.c_str());
-
-                if (!child.portName.empty())
-                    g_menuPortMap[id] = child.portName;
-
-                ++id;
-            }
-
-            AppendMenuW(
-                menu,
-                MF_POPUP,
-                reinterpret_cast<UINT_PTR>(sub),
-                group.parentName.c_str()
-            );
+            AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sub), group.parentName.c_str());
         }
-    }
-    else {
+    } else {
+        struct FlatItem {
+            std::wstring parentName;
+            ChildDevice child;
+        };
+
+        std::vector<FlatItem> flat;
+
         for (const auto& pair : groups) {
             const DeviceGroup& group = pair.second;
 
-            for (const auto& child : group.children) {
-                UINT flags = child.portName.empty()
-                    ? (MF_STRING | MF_DISABLED)
-                    : MF_STRING;
-
-                AppendMenuW(menu, flags, id, child.name.c_str());
-
-                if (!child.portName.empty())
-                    g_menuPortMap[id] = child.portName;
-
-                ++id;
-            }
+            for (const auto& child : group.children)
+                flat.push_back({ group.parentName, child });
         }
+
+        std::sort(flat.begin(), flat.end(), [](const FlatItem& a, const FlatItem& b) {
+            int parentCmp = _wcsicmp(a.parentName.c_str(), b.parentName.c_str());
+            if (parentCmp != 0)
+                return parentCmp < 0;
+
+            int aCom = GetComNumber(a.child.portName);
+            int bCom = GetComNumber(b.child.portName);
+            if (aCom != bCom)
+                return aCom < bCom;
+
+            return _wcsicmp(a.child.name.c_str(), b.child.name.c_str()) < 0;
+        });
+
+        for (const auto& item : flat)
+            AppendPortMenuItem(menu, id, item.child);
     }
 
     POINT pt{};
     GetCursorPos(&pt);
     SetForegroundWindow(hwnd);
 
-    TrackPopupMenu(
-        menu,
-        TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_BOTTOMALIGN,
-        pt.x,
-        pt.y,
-        0,
-        hwnd,
-        nullptr
-    );
-
+    TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_BOTTOMALIGN, pt.x, pt.y, 0, hwnd, nullptr);
     DestroyMenu(menu);
 }
 
@@ -191,7 +204,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR cmdLine, int)
+int WINAPI wWinMain(
+    _In_ HINSTANCE hInstance,
+    _In_opt_ HINSTANCE hPrevInstance,
+    _In_ PWSTR cmdLine,
+    _In_ int nCmdShow
+)
 {
     LoadConfig();
     SetDebugEnabled(g_config.debug || CommandLineHasDebugFlag(cmdLine));

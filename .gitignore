@@ -39,3 +39,6 @@ CMakeCache.txt
 
 # Windows
 Thumbs.db
+
+*.bak
+*.aps

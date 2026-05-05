@@ -1,5 +1,10 @@
+#ifndef UNICODE
 #define UNICODE
+#endif
+
+#ifndef UNICODE
 #define _UNICODE
+#endif
 
 #include "PortCommand.h"
 #include "Helpers.h"
@@ -11,7 +16,7 @@
 std::wstring ExpandCommandMacros(const std::wstring& cmd, const std::wstring& port)
 {
     SYSTEMTIME st{};
-    GetSystemTime(&st); // UTC / GMT
+    GetLocalTime(&st);
 
     std::wstring out = cmd;
 

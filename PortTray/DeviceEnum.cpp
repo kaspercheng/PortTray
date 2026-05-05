@@ -1,5 +1,10 @@
+#ifndef UNICODE
 #define UNICODE
+#endif
+
+#ifndef UNICODE
 #define _UNICODE
+#endif
 
 #include "DeviceEnum.h"
 #include "Helpers.h"
@@ -186,13 +191,6 @@ static std::wstring BuildParentName(DEVINST childDevInst)
     return desc;
 }
 
-static std::wstring MakeFlatGroupName(const std::wstring& portName)
-{
-    if (_wcsicmp(portName.c_str(), L"COM1") == 0 || _wcsicmp(portName.c_str(), L"COM2") == 0)
-        return L"COM / Modem Devices";
-
-    return L"COM / Modem Devices";
-}
 
 static void AddChild(
     std::map<std::wstring, DeviceGroup>& groups,
@@ -213,7 +211,7 @@ static void AddChild(
     group.children.push_back(child);
 }
 
-static void EnumerateComPorts(std::map<std::wstring, DeviceGroup>& groups, bool groupByParent)
+static void EnumerateComPorts(std::map<std::wstring, DeviceGroup>& groups)
 {
     HDEVINFO hDevInfo = SetupDiGetClassDevsW(
         &GUID_DEVINTERFACE_COMPORT,
@@ -251,7 +249,7 @@ static void EnumerateComPorts(std::map<std::wstring, DeviceGroup>& groups, bool 
             friendly = GetRegPropString(hDevInfo, devInfo, SPDRP_DEVICEDESC);
 
         std::wstring port = GetPortName(hDevInfo, devInfo);
-        std::wstring parent = groupByParent ? BuildParentName(devInfo.DevInst) : MakeFlatGroupName(port);
+        std::wstring parent = BuildParentName(devInfo.DevInst);
 
         Log(L"COM child: " + friendly + L" port=" + port);
         AddChild(groups, parent, { friendly, port });
@@ -260,7 +258,7 @@ static void EnumerateComPorts(std::map<std::wstring, DeviceGroup>& groups, bool 
     SetupDiDestroyDeviceInfoList(hDevInfo);
 }
 
-static void EnumerateModems(std::map<std::wstring, DeviceGroup>& groups, bool groupByParent)
+static void EnumerateModems(std::map<std::wstring, DeviceGroup>& groups)
 {
     HDEVINFO hDevInfo = SetupDiGetClassDevsW(&GUID_DEVCLASS_MODEM, nullptr, nullptr, DIGCF_PRESENT);
 
@@ -289,7 +287,7 @@ static void EnumerateModems(std::map<std::wstring, DeviceGroup>& groups, bool gr
             friendly += L")";
         }
 
-        std::wstring parent = groupByParent ? BuildParentName(devInfo.DevInst) : MakeFlatGroupName(port);
+        std::wstring parent = BuildParentName(devInfo.DevInst);
 
         Log(L"Modem child: " + friendly + L" port=" + port);
         AddChild(groups, parent, { friendly, port });
@@ -298,12 +296,12 @@ static void EnumerateModems(std::map<std::wstring, DeviceGroup>& groups, bool gr
     SetupDiDestroyDeviceInfoList(hDevInfo);
 }
 
-std::map<std::wstring, DeviceGroup> BuildDeviceGroups(bool groupByParent)
+std::map<std::wstring, DeviceGroup> BuildDeviceGroups()
 {
     std::map<std::wstring, DeviceGroup> groups;
 
-    EnumerateComPorts(groups, groupByParent);
-    EnumerateModems(groups, groupByParent);
+    EnumerateComPorts(groups);
+    EnumerateModems(groups);
 
     return groups;
 }
