@@ -1,5 +1,10 @@
+#ifndef UNICODE
 #define UNICODE
+#endif
+
+#ifndef UNICODE
 #define _UNICODE
+#endif
 
 #include "Helpers.h"
 

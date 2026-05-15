@@ -1,5 +1,10 @@
+#ifndef UNICODE
 #define UNICODE
+#endif
+
+#ifndef UNICODE
 #define _UNICODE
+#endif
 
 #include "AboutBox.h"
 #include "Helpers.h"
@@ -107,6 +112,8 @@ static std::wstring GetFullVersionInfo()
     return ss.str();
 }
 
+#define WM_ABOUT_CLEAR_SELECTION (WM_APP + 1)
+
 INT_PTR CALLBACK AboutDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM)
 {
     switch (message) {
@@ -116,6 +123,18 @@ INT_PTR CALLBACK AboutDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM)
 
         std::wstring info = GetFullVersionInfo();
         SetDlgItemTextW(hDlg, IDC_ABOUT_DETAILS, info.c_str());
+
+        PostMessageW(hDlg, WM_ABOUT_CLEAR_SELECTION, 0, 0);
+        return TRUE;
+    }
+
+    case WM_ABOUT_CLEAR_SELECTION:
+    {
+        HWND hEdit = GetDlgItem(hDlg, IDC_ABOUT_DETAILS);
+
+        SendMessageW(hEdit, EM_SETSEL, 0, 0);
+        SetFocus(GetDlgItem(hDlg, IDOK));
+
         return TRUE;
     }
 
