@@ -26,6 +26,7 @@
 static HWND g_hwnd = nullptr;
 static NOTIFYICONDATAW g_nid{};
 static std::map<UINT, std::wstring> g_menuPortMap;
+static HANDLE g_hSingletonMutex = nullptr;
 
 static bool CommandLineHasDebugFlag(PWSTR cmdLine)
 {
@@ -204,6 +205,26 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+static bool CreateSingletonMutex()
+{
+    g_hSingletonMutex = CreateMutexW(
+        nullptr,
+        TRUE,
+        L"Global\\PortTraySingletonMutex"
+    );
+
+    if (!g_hSingletonMutex)
+        return false;
+
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        CloseHandle(g_hSingletonMutex);
+        g_hSingletonMutex = nullptr;
+        return false;
+    }
+
+    return true;
+}
+
 int WINAPI wWinMain(
     _In_ HINSTANCE hInstance,
     _In_opt_ HINSTANCE hPrevInstance,
@@ -211,6 +232,17 @@ int WINAPI wWinMain(
     _In_ int nCmdShow
 )
 {
+    if (!CreateSingletonMutex()) {
+        MessageBoxW(
+            nullptr,
+            L"PortTray is already running.",
+            L"PortTray",
+            MB_OK | MB_ICONINFORMATION
+        );
+
+        return 0;
+    }
+
     LoadConfig();
     SetDebugEnabled(g_config.debug || CommandLineHasDebugFlag(cmdLine));
 
